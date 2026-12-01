@@ -1,3 +1,27 @@
+-- M2: Marketing Spend Audit
+--
+-- REPORTING WINDOW
+-- Latest available metric date: 2025-12-31
+-- Reporting window: 2025-10-03 to 2025-12-31 (90 calendar days inclusive)
+-- Start date = reporting cutoff - 89 days.
+--
+-- INCLUSION AND EXCLUSION RULES
+-- 1. Include active, paused, and completed campaigns with recorded metrics.
+-- 2. No explicit test-campaign indicator exists; no campaigns excluded as tests.
+-- 3. Retain Organic campaigns and zero-spend records in channel reporting.
+-- 4. Refunds and failed payments are not represented in the available schema;
+--    no adjustments are made for them.
+--
+-- MEASUREMENT DEFINITIONS
+-- Actual spend = daily_metrics.spend.
+-- Campaign budget is planned allocation, not actual spend.
+-- Currency is unverified; monetary values are reported without a currency label.
+-- Daily aggregate conversions and event-level funnel events are kept separate.
+--
+-- BASELINE
+-- Total recorded spend for the reporting period: 618,950.79
+
+
 
 -- M2: Marketing Spend Audit
 -- Step 1: Inspect tables in the marketing schema

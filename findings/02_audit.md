@@ -57,6 +57,8 @@ Organic records were retained rather than excluded because zero spend is consist
 
 ## 6. Scope and Limitations
 
+The reporting cutoff was 2025-12-31, based on the latest available metric date. The 90-day reporting window runs from 2025-10-03 to 2025-12-31, inclusive. The start date is calculated as the reporting cutoff minus 89 days, giving exactly 90 calendar days.
+
 Actual spend was sourced from `daily_metrics.spend`; campaign budgets were not used as a substitute for actual expenditure.
 
 The available marketing schema does not contain identifiable refund or failed-payment fields, so no adjustments were made for these items. Currency is not specified in the schema and remains unverified.
@@ -72,3 +74,13 @@ Conversion-stage events and purchase-stage events were reported separately. Furt
 5. Preserve channel, campaign, and date-level spend definitions for subsequent marketing-performance analysis.
 
 **Conclusion:** The audit establishes a usable historical spend baseline, identifies channel concentration and increasing average daily spend, and highlights a conversion-data inconsistency that should be resolved before performance conclusions are drawn.
+
+
+## Tables Examined
+
+| Table | Grain | Purpose |
+|---|---|---|
+| `campaigns` | One row per campaign | Provides campaign names, channel associations, campaign types, start and end dates, planned budgets, and statuses. |
+| `channels` | One row per channel | Provides the marketing channel names and channel classifications used to group campaigns. |
+| `daily_metrics` | One row per campaign per metric date | Stores daily performance measures, including impressions, clicks, conversions, spend, and recorded revenue. |
+| `conversions` | One row per conversion-funnel event | Stores event-level activity, including conversion dates, funnel stages, event values, and UTM attribution fields. |
