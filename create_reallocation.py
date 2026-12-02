@@ -3,6 +3,7 @@ from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.dimensions import ColumnDimension
 from pathlib import Path
+import matplotlib.pyplot as plt
 
 # Create workbook
 wb = Workbook()
@@ -283,5 +284,84 @@ ws2.auto_filter.ref = ws2.dimensions
 # Save workbook
 output_path = Path("spreadsheets/reallocation.xlsx")
 wb.save(output_path)
+
+
+# Generate before/after budget and projected revenue chart
+chart_data = [row for row in data if row[0] != "Unallocated Reserve"]
+
+channels = [row[0] for row in chart_data]
+current_spend = [row[1] for row in chart_data]
+proposed_budget = [row[4] for row in chart_data]
+
+# Calculate projected revenue using historical revenue and spend
+projected_revenue = [
+    row[4] * row[3] / row[1]
+    for row in chart_data
+]
+
+# Create two-panel visualisation
+fig, (ax1, ax2) = plt.subplots(
+    1, 2,
+    figsize=(14, 6)
+)
+
+x = list(range(len(channels)))
+width = 0.35
+
+# Panel 1: Current vs proposed budget
+ax1.bar(
+    [i - width / 2 for i in x],
+    current_spend,
+    width,
+    label="Current Spend"
+)
+
+ax1.bar(
+    [i + width / 2 for i in x],
+    proposed_budget,
+    width,
+    label="Proposed Budget"
+)
+
+ax1.set_title("Budget Allocation: Before vs After")
+ax1.set_xlabel("Marketing Channel")
+ax1.set_ylabel("Reported Monetary Units")
+ax1.set_xticks(x)
+ax1.set_xticklabels(channels, rotation=15)
+ax1.legend()
+ax1.grid(axis="y", alpha=0.3)
+
+# Panel 2: Projected purchase revenue
+ax2.bar(
+    channels,
+    projected_revenue,
+    label="Projected Revenue"
+)
+
+ax2.set_title("Projected Purchase Revenue by Channel")
+ax2.set_xlabel("Marketing Channel")
+ax2.set_ylabel("Reported Monetary Units")
+ax2.tick_params(axis="x", rotation=15)
+ax2.legend()
+ax2.grid(axis="y", alpha=0.3)
+
+# Main title
+fig.suptitle(
+    "Marketing Budget Reallocation: Before and After",
+    fontsize=15,
+    fontweight="bold"
+)
+
+fig.tight_layout()
+
+# Save chart
+chart_path = Path("spreadsheets/charts/before_after.png")
+chart_path.parent.mkdir(parents=True, exist_ok=True)
+
+plt.savefig(chart_path, dpi=300, bbox_inches="tight")
+plt.close()
+
+print(f"Chart created: {chart_path}")
+
 
 print(f"Workbook created: {output_path}")
