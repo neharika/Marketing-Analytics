@@ -116,8 +116,7 @@ cython_debug/
 # Visual Studio Code
 # ==========================================
 
-.vscode/*
-!.vscode/extensions.json
+.vscode/
 tempCodeRunnerFile.py
 
 # ==========================================
