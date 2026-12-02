@@ -80,6 +80,8 @@ for row in ws.iter_rows(min_row=6, max_row=12, min_col=2, max_col=8):
 
 for row in range(6, 11):
     ws.cell(row, 3).number_format = "0.0000"
+# Format blended historical ROAS
+ws["C12"].number_format = "0.0000"
 
 for row in range(6, 13):
     ws.cell(row, 8).number_format = "0.0000"

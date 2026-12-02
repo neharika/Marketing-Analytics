@@ -1,4 +1,6 @@
--- M3: Profile daily revenue availability
+-- M3: Profile daily revenue availability and completeness.
+-- Grain: One summary row across all daily metric records in the analysis period.
+-- Caveat: Recorded revenue availability does not establish purchase attribution or realised business revenue.
 
 SELECT
     COUNT(*) AS total_records,
@@ -17,8 +19,9 @@ WHERE metric_date BETWEEN DATE '2025-10-03'
                       AND DATE '2025-12-31';
 
 
-
--- M3: Profile funnel events and attribution fields
+-- M3: Profile funnel event volume, event value and UTM attribution completeness.
+-- Grain: One row per funnel stage across the analysis period.
+-- Caveat: Event counts are not unique customers, and event values should not be summed across funnel stages as revenue.
 
 SELECT
     funnel_stage,
@@ -41,7 +44,9 @@ GROUP BY funnel_stage
 ORDER BY event_count DESC;
 
 
--- M3: Compare daily revenue with purchase event value by campaign
+-- M3: Compare campaign-level daily aggregate revenue with attributed purchase-event value.
+-- Grain: One row per campaign, combining separately aggregated daily metrics and purchase events.
+-- Caveat: These are different measurement sources; their values are not interchangeable or additive.
 
 WITH daily_campaign AS (
     SELECT
@@ -84,7 +89,9 @@ WHERE d.campaign_id IS NOT NULL
 ORDER BY daily_revenue DESC;
 
 
--- M3: Check daily revenue recorded against zero-spend records
+-- M3: Identify channels recording revenue on days with zero recorded campaign spend.
+-- Grain: One row per channel across the analysis period.
+-- Caveat: Zero daily spend does not establish that the associated revenue was organic or caused by another channel.
 
 SELECT
     ch.name AS channel,
@@ -115,7 +122,9 @@ GROUP BY ch.name
 ORDER BY total_daily_revenue DESC;
 
 
--- M3: Inspect purchase attribution by UTM source and medium
+-- M3: Examine purchase-event attribution completeness and revenue by UTM source and medium.
+-- Grain: One row per UTM source-medium combination.
+-- Caveat: Purchase events are not unique customers, and UTM attribution does not establish causal channel impact.
 
 SELECT
     utm_source,
@@ -132,8 +141,9 @@ GROUP BY
     utm_medium
 ORDER BY purchase_revenue DESC;
 
-
--- M3: Channel-level efficiency using last-touch purchase attribution
+-- M3: Evaluate channel-level spend, clicks and campaign-linked purchase performance.
+-- Grain: One row per marketing channel, aggregating campaign-level spend and purchase events.
+-- Caveat: ROAS and cost per purchase event use attributed purchase events, not unique customers or proven incremental conversions.
 
 WITH campaign_performance AS (
     SELECT
@@ -198,8 +208,9 @@ LEFT JOIN campaign_purchases p
 GROUP BY cp.channel
 ORDER BY attributed_roas DESC NULLS LAST;
 
-
--- M3: Validate purchase-event UTM attribution against campaign channels
+-- M3: Check whether purchase-event UTM source and medium values align with the campaign's assigned channel.
+-- Grain: One row per campaign channel and UTM source-medium combination.
+-- Caveat: A UTM match validates naming consistency, not the accuracy or causal validity of attribution.
 
 SELECT
     ch.name AS campaign_channel,
@@ -244,9 +255,9 @@ ORDER BY
     ch.name,
     purchase_events DESC;
 
-
-
--- M3: Campaign-level efficiency using purchase-event attribution
+-- M3: Evaluate spend, clicks and attributed purchase performance for individual campaigns.
+-- Grain: One row per campaign across the analysis period.
+-- Caveat: Purchase events are not unique customers; cost per purchase event is not CAC or proof of incremental acquisition.
 
 WITH campaign_performance AS (
     SELECT
@@ -320,9 +331,9 @@ ORDER BY
     attributed_roas DESC NULLS LAST,
     purchase_events DESC;
 
-
-
--- M3: Profile paid campaign spend and purchase-event distribution
+-- M3: Describe the spend distribution and purchase-event volume across paid campaigns.
+-- Grain: One summary row across campaigns with positive recorded spend.
+-- Caveat: Spend percentiles and purchase-event counts describe this dataset; they do not establish statistical significance or a universal screening threshold.
 
 WITH campaign_spend AS (
     SELECT
@@ -378,8 +389,9 @@ SELECT
     COUNT(*) FILTER (WHERE purchase_events >= 5) AS campaigns_with_5_or_more_purchases
 FROM combined;
 
-
--- M3: Apply minimum-evidence screening rules
+-- M3: Classify campaigns using minimum recorded-spend and purchase-event thresholds.
+-- Grain: One summary row per evidence category across campaigns.
+-- Caveat: The 5,000 spend and 3 purchase-event thresholds are operational screening rules, not statistical significance tests.
 
 WITH campaign_spend AS (
     SELECT
@@ -436,8 +448,9 @@ FROM classified
 GROUP BY evidence_category
 ORDER BY campaign_count DESC;
 
-
--- M3: Rank campaigns meeting minimum-evidence thresholds
+-- M3: Rank campaigns that meet the minimum spend and purchase-event requirements.
+-- Grain: One row per eligible paid campaign.
+-- Caveat: Ranking uses attributed purchase-event ROAS; it does not establish profitability or causal campaign impact.
 
 WITH campaign_spend AS (
     SELECT
@@ -497,8 +510,9 @@ SELECT
 FROM eligible
 ORDER BY attributed_roas DESC;
 
-
--- M3: Identify high-spend campaigns with low purchase outcomes
+-- M3: Identify campaigns with spend of at least 5,000 and no more than 2 purchase events.
+-- Grain: One row per campaign meeting the high-spend, low-outcome criteria.
+-- Caveat: Low purchase-event volume warrants investigation but does not, by itself, prove campaign failure.
 
 WITH spend AS (
     SELECT
@@ -547,7 +561,9 @@ WHERE s.total_spend >= 5000
 ORDER BY s.total_spend DESC;
 
 
--- M3: Compare daily aggregate conversions with purchase events
+-- M3: Compare conversions recorded in daily campaign metrics with attributed purchase-event counts.
+-- Grain: One row per channel across the analysis period.
+-- Caveat: The measures may use different event definitions and are not expected to reconcile automatically; the difference requires investigation.
 
 WITH daily_totals AS (
     SELECT

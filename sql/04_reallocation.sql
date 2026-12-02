@@ -1,7 +1,7 @@
 
--- M4: Channel-level monthly ROAS stability
--- Reporting period: 2025-10-03 to 2025-12-31
--- October is a partial month.
+-- M4: Compare monthly channel spend, purchase-event revenue and attributed ROAS.
+-- Grain: One row per month and channel.
+-- Caveat: October is partial; monthly ROAS is descriptive and does not establish causal performance.
 
 WITH monthly_spend AS (
     SELECT
@@ -58,9 +58,9 @@ ORDER BY
     report_month,
     channel;
 
-
--- M4: Median monthly paid-channel ROAS
--- Spend and purchase revenue aggregated separately to avoid fan-out.
+-- M4: Calculate the median, minimum and maximum monthly ROAS across paid channels.
+-- Grain: One summary row across paid channel-month observations.
+-- Caveat: The median is a relative historical benchmark, not a profitability threshold; spend and purchase revenue are aggregated separately to avoid join fan-out.
 
 WITH monthly_spend AS (
     SELECT
@@ -121,7 +121,9 @@ SELECT
 FROM monthly_roas
 WHERE roas IS NOT NULL;
 
-
+-- M4: Compare campaign eligibility under alternative minimum-spend thresholds.
+-- Grain: One summary row across paid campaigns.
+-- Caveat: The 500 and 5,000 floors are operational screening choices, not statistical evidence thresholds.
 
 WITH campaign_spend AS (
     SELECT
@@ -160,6 +162,9 @@ SELECT
     ) AS paid_campaign_spend_p25
 FROM campaign_spend;
 
+-- M4: Compare the number of paid campaigns meeting alternative spend floors and a minimum of 3 purchase events.
+-- Grain: One summary row across paid campaigns.
+-- Caveat: Purchase events are not unique customers; eligibility does not establish profitability or statistical significance.
 
 WITH campaign_performance AS (
     SELECT
@@ -214,7 +219,9 @@ SELECT
     ) AS campaigns_with_insufficient_purchase_events
 FROM combined;
 
-
+-- M4: Identify individual paid campaigns eligible under the lower spend floor.
+-- Grain: One row per qualifying campaign, ordered by attributed ROAS.
+-- Caveat: Requires spend of 500–5,000 and at least 3 purchase events; small event counts do not establish reliable or scalable performance.
 
 WITH campaign_performance AS (
     SELECT
@@ -263,6 +270,9 @@ WHERE cp.total_spend >= 500
   AND p.purchase_events >= 3
 ORDER BY attributed_roas DESC;
 
+-- M4: Measure each channel's share of total recorded marketing spend.
+-- Grain: One row per channel across the reporting period.
+-- Caveat: October is partial; spend share describes allocation, not channel effectiveness.
 
 SELECT
     ch.name AS channel,
@@ -282,6 +292,9 @@ WHERE dm.metric_date BETWEEN DATE '2025-10-03'
 GROUP BY ch.name
 ORDER BY total_spend DESC;
 
+-- M4: Compare how recorded spend is distributed across channels each month.
+-- Grain: One row per month and channel.
+-- Caveat: Monthly shares are descriptive; October is partial and the percentages do not indicate incremental returns.
 
 WITH monthly_channel_spend AS (
     SELECT
@@ -309,7 +322,9 @@ SELECT
 FROM monthly_channel_spend
 ORDER BY report_month, monthly_spend DESC;
 
-
+-- M4: Compare channel-level spend with attributed purchase events and purchase revenue.
+-- Grain: One row per channel across the reporting period.
+-- Caveat: Attribution is campaign-linked, not person-level causal attribution; spend minus purchase revenue is not accounting profit or loss.
 
 WITH channel_performance AS (
     SELECT
@@ -358,6 +373,9 @@ LEFT JOIN channel_purchases p
     ON cp.channel = p.channel
 ORDER BY cp.total_spend DESC;
 
+-- M4: Validate the proposed channel budgets against the historical planning envelope.
+-- Grain: One row per channel or reserve, plus a total row.
+-- Caveat: The reserve is unallocated and is not a marketing channel; the total check validates budget arithmetic, not approval or availability of funds.
 
 WITH allocation AS (
     SELECT *
@@ -386,6 +404,9 @@ SELECT
     SUM(proposed_budget - current_budget)
 FROM allocation;
 
+-- M4: Estimate purchase revenue by applying historical channel ROAS to proposed channel budgets.
+-- Grain: One row per proposed paid channel.
+-- Caveat: Assumes historical ROAS remains unchanged; this is a planning scenario, not a causal forecast or profitability estimate.
 
 WITH historical_performance AS (
     SELECT
@@ -445,6 +466,9 @@ JOIN historical_purchases p
     ON a.channel = p.channel
 ORDER BY a.proposed_budget DESC;
 
+-- M4: Compare each channel's share of proposed budget with its share of scenario-estimated revenue.
+-- Grain: One row per proposed paid channel.
+-- Caveat: Revenue shares inherit the unchanged-historical-ROAS assumption and exclude the unallocated reserve.
 
 WITH historical_performance AS (
     SELECT
@@ -514,7 +538,9 @@ SELECT
 FROM channel_estimates
 ORDER BY estimated_revenue DESC;
 
-
+-- M4: Stress-test the proposed revenue scenario by reducing Email ROAS by 50%.
+-- Grain: One row per proposed paid channel.
+-- Caveat: The 50% decline is an illustrative assumption, not a forecast; other channel ROAS values remain unchanged.
 
 WITH historical_performance AS (
     SELECT
@@ -588,6 +614,9 @@ SELECT
 FROM channel_estimates
 ORDER BY revised_estimated_revenue DESC;
 
+-- M4: Compare Email's contribution to total estimated revenue under the base and downside scenarios.
+-- Grain: One row per scenario.
+-- Caveat: Both scenarios are planning estimates based on historical ROAS assumptions, not realized revenue.
 
 WITH scenario_revenue AS (
     SELECT *
@@ -613,9 +642,9 @@ SELECT
     ) AS email_revenue_dependency_pct
 FROM scenario_revenue;
 
--- Email campaign diagnostics
--- These queries inspect available campaign history (all dates),
--- not only the M3 reporting period.
+-- M4: Inventory the base tables available in the marketing schema.
+-- Grain: One row per base table.
+-- Caveat: Schema inventory only; it does not establish whether a table contains usable Email delivery or engagement metrics.
 
 SELECT
     table_name
@@ -623,6 +652,10 @@ FROM information_schema.tables
 WHERE table_schema = 'marketing'
   AND table_type = 'BASE TABLE'
 ORDER BY table_name;
+
+-- M4: Inspect the columns and data types of tables relevant to campaign and Email diagnostics.
+-- Grain: One row per column in the selected tables.
+-- Caveat: Column presence does not guarantee complete, populated or reliable measurement data.
 
 SELECT
     table_name,
@@ -638,6 +671,9 @@ WHERE table_schema = 'marketing'
   )
 ORDER BY table_name, ordinal_position;
 
+-- M4: List Email campaigns with their campaign type, dates, status and channel.
+-- Grain: One row per Email campaign.
+-- Caveat: Uses campaign metadata across all available dates, not only the M3 reporting period.
 
 SELECT
     c.id AS campaign_id,
@@ -653,9 +689,10 @@ JOIN marketing.channels ch
 WHERE LOWER(ch.name) = 'email'
 ORDER BY c.start_date;
 
--- Email campaign diagnostics
--- These queries inspect available campaign history (all dates),
--- not only the M3 reporting period.
+-- M4: Compare historical Email campaign spend, clicks, impressions, recorded conversions and purchase outcomes.
+-- Grain: One row per Email campaign across all available dates.
+-- Caveat: Daily-metric conversions and purchase events are different measures; delivery, bounce, open and unsubscribe metrics are not established here.
+
 WITH email_spend AS (
     SELECT
         dm.campaign_id,
@@ -703,6 +740,9 @@ LEFT JOIN email_purchases p
 WHERE LOWER(ch.name) = 'email'
 ORDER BY spend DESC;
 
+-- M4: Examine the dates and value of Campaign 34 purchase events.
+-- Grain: One row per purchase-event date.
+-- Caveat: Event counts are not unique customers or proof of incremental conversions.
 
 SELECT
     conversion_date,
@@ -714,6 +754,9 @@ WHERE campaign_id = 34
 GROUP BY conversion_date
 ORDER BY conversion_date;
 
+-- M4: Examine Campaign 34 daily spend, clicks, impressions and recorded conversions.
+-- Grain: One row per metric date.
+-- Caveat: Recorded daily conversions may differ from purchase-event counts because the measures have different definitions.
 
 SELECT
     metric_date,
@@ -726,6 +769,9 @@ WHERE campaign_id = 34
 GROUP BY metric_date
 ORDER BY metric_date;
 
+-- M4: Inspect Campaign 34 event counts and recorded values by funnel stage.
+-- Grain: One row per funnel stage.
+-- Caveat: Funnel-stage values should not be summed and treated as distinct purchase revenue.
 
 SELECT
     funnel_stage,
@@ -736,6 +782,9 @@ WHERE campaign_id = 34
 GROUP BY funnel_stage
 ORDER BY event_count DESC;
 
+-- M4: Isolate Campaign 34 daily recorded conversions for comparison with purchase events.
+-- Grain: One row per metric date.
+-- Caveat: Daily-metric conversions and purchase events are separate measures and may not reconcile.
 
 SELECT
     metric_date,
@@ -745,6 +794,9 @@ WHERE campaign_id = 34
 GROUP BY metric_date
 ORDER BY metric_date;
 
+-- M4: Examine LinkedIn campaign spend, traffic metrics and attributed purchase outcomes.
+-- Grain: One row per LinkedIn campaign across the M3 reporting period.
+-- Caveat: Campaign-linked purchase attribution may understate delayed B2B outcomes and does not measure the full sales pipeline.
 
 WITH campaign_spend AS (
     SELECT
@@ -794,6 +846,9 @@ WHERE LOWER(ch.name) = 'linkedin'
   AND COALESCE(s.total_spend, 0) > 0
 ORDER BY spend DESC;
 
+-- M4: Examine Google Ads campaign spend, traffic metrics and attributed purchase outcomes.
+-- Grain: One row per Google Ads campaign across the M3 reporting period.
+-- Caveat: Campaign-linked purchase attribution does not establish incremental revenue or account for the full customer journey.
 
 WITH campaign_spend AS (
     SELECT
@@ -843,6 +898,9 @@ WHERE LOWER(ch.name) = 'google ads'
   AND COALESCE(s.total_spend, 0) > 0
 ORDER BY spend DESC;
 
+-- M4: Examine Facebook campaign spend, traffic metrics and attributed purchase outcomes.
+-- Grain: One row per Facebook campaign across the M3 reporting period.
+-- Caveat: Campaign-linked purchase attribution does not establish incremental revenue or account for the full customer journey.
 
 WITH campaign_spend AS (
     SELECT
@@ -892,6 +950,9 @@ WHERE LOWER(ch.name) = 'facebook'
   AND COALESCE(s.total_spend, 0) > 0
 ORDER BY spend DESC;
 
+-- M4: Examine Instagram campaign spend, traffic metrics and attributed purchase outcomes.
+-- Grain: One row per Instagram campaign across the M3 reporting period.
+-- Caveat: Campaign-linked purchase attribution does not establish incremental revenue or account for the full customer journey.
 
 WITH campaign_spend AS (
     SELECT
@@ -941,12 +1002,9 @@ WHERE LOWER(ch.name) = 'instagram'
   AND COALESCE(s.total_spend, 0) > 0
 ORDER BY spend DESC;
 
-
--- M4: Current vs proposed channel allocation scenario
--- Applies historical M3 channel ROAS to proposed budgets.
--- This is a sensitivity/planning scenario, not a causal forecast.
--- Email expansion is conditional; only 5,000 is initially authorized.
--- The unallocated reserve is excluded from channel ROAS calculations.
+-- M4: Compare historical channel performance with the proposed budget allocation.
+-- Grain: One row per paid channel, plus a total row.
+-- Caveat: Applies historical M3 ROAS to proposed budgets; this is a planning scenario, not a causal forecast. The 58,950.79 reserve is excluded, and Email expansion is conditional, with only 5,000 initially authorized.
 
 WITH channel_spend AS (
     SELECT
